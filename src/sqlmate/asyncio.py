@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import (
 )
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from .base import _BaseSQLMate
+from ._base import _BaseSQLMate
 
 if TYPE_CHECKING:
 	from collections.abc import AsyncGenerator

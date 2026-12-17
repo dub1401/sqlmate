@@ -20,7 +20,7 @@ from sqlalchemy.exc import NoResultFound
 from sqlalchemy.orm import sessionmaker
 from sqlmodel import MetaData, Session, SQLModel
 
-from .base import _BaseSQLMate
+from ._base import _BaseSQLMate
 
 if TYPE_CHECKING:
 	from collections.abc import Generator
