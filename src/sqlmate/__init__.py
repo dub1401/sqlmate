@@ -13,12 +13,14 @@
 # limitations under the License.
 
 from contextlib import contextmanager
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal, overload
 
 from sqlalchemy import Engine, create_engine
 from sqlalchemy.exc import NoResultFound
 from sqlalchemy.orm import sessionmaker
 from sqlmodel import MetaData, Session, SQLModel
+
+from .base import _BaseSQLMate
 
 if TYPE_CHECKING:
 	from collections.abc import Generator
@@ -28,7 +30,7 @@ if TYPE_CHECKING:
 
 __all__ = ["SQLMate", "create_engine"]
 
-class SQLMate:
+class SQLMate(_BaseSQLMate):
 	"""Database operator."""
 
 	def __init__(self, engine: Engine, expire_on_commit: bool = False):
@@ -62,7 +64,7 @@ class SQLMate:
 			T: Editable row.
 
 		Raises:
-			NoResultFound: Row not found.
+			sqlalchemy.exc.NoResultFound: No rows was found for the given statement.
 		"""
 
 		with self.session_maker() as session:
@@ -70,71 +72,97 @@ class SQLMate:
 			data: T | None = result.first()
 
 			if not data:
-				raise NoResultFound("Row not found by statement.")
+				raise NoResultFound(self._not_found_message)
 
 			yield data
 			session.commit()
 
-	def get_row[T: SQLModel](self, statement: SelectOfScalar[T]) -> T | None:
+	@overload
+	def get_row[T: SQLModel](self, statement: SelectOfScalar[T], not_found_error: Literal[False] = False) -> T | None: ...
+	@overload
+	def get_row[T: SQLModel](self, statement: SelectOfScalar[T], not_found_error: Literal[True]) -> T: ...
+
+	def get_row[T: SQLModel](self, statement: SelectOfScalar[T], not_found_error: bool = False) -> T | None:
 		"""
-		Get first row by statement.
+		Get first row by statement. Result is read-only.
 
 		Args:
 			statement (SelectOfScalar[T]): Selection statement.
+			not_found_error (bool): Condition: raise exception if no results found.
 
 		Returns:
 			T | None: Row or `None`.
+
+		Raises:
+			sqlalchemy.exc.NoResultFound: No rows was found for the given statement (only if `not_found_error` option enabled).
 		"""
 
-		rows: tuple[T, ...] = self.get_rows(statement)
+		with self.session_maker() as session:
+			return self.get_row_with_session(session, statement, not_found_error)
 
-		if rows:
-			return rows[0]
+	@overload
+	def get_row_with_session[T: SQLModel](self, session: Session, statement: SelectOfScalar[T], not_found_error: Literal[False] = False) -> T | None: ...
+	@overload
+	def get_row_with_session[T: SQLModel](self, session: Session, statement: SelectOfScalar[T], not_found_error: Literal[True]) -> T: ...
 
-	def get_row_with_session[T: SQLModel](self, session: Session, statement: SelectOfScalar[T]) -> T | None:
+	def get_row_with_session[T: SQLModel](self, session: Session, statement: SelectOfScalar[T], not_found_error: bool = False) -> T | None:
 		"""
 		Get first row by statement.
 
 		Args:
 			session (Session): Database session.
 			statement (SelectOfScalar[T]): Selection statement.
+			not_found_error (bool): Condition: raise exception if no results found.
 
 		Returns:
 			T | None: Row or `None`.
+
+		Raises:
+			sqlalchemy.exc.NoResultFound: No rows was found for the given statement (only if `not_found_error` option enabled).
 		"""
 
-		rows: tuple[T, ...] = self.get_rows_with_session(session, statement)
+		rows: tuple[T, ...] = self.get_rows_with_session(session, statement.limit(1), not_found_error)
 
 		if rows:
 			return rows[0]
 
-	def get_rows[T: SQLModel](self, statement: SelectOfScalar[T]) -> tuple[T, ...]:
+	def get_rows[T: SQLModel](self, statement: SelectOfScalar[T], not_found_error: bool = False) -> tuple[T, ...]:
 		"""
-		Get rows by statement.
+		Get rows by statement. Results is read-only.
 
 		Args:
 			statement (SelectOfScalar[T]): Selection statement.
+			not_found_error (bool): Condition: raise exception if no results found.
 
 		Returns:
 			tuple[T, ...]: Rows.
+
+		Raises:
+			sqlalchemy.exc.NoResultFound: No rows was found for the given statement (only if `not_found_error` option enabled).
 		"""
 
 		with self.session_maker() as session:
-			return self.get_rows_with_session(session, statement)
+			return self.get_rows_with_session(session, statement, not_found_error)
 
-	def get_rows_with_session[T: SQLModel](self, session: Session, statement: SelectOfScalar[T]) -> tuple[T, ...]:
+	def get_rows_with_session[T: SQLModel](self, session: Session, statement: SelectOfScalar[T], not_found_error: bool = False) -> tuple[T, ...]:
 		"""
 		Get rows by statement with exists session.
 
 		Args:
 			session (Session): Database session.
 			statement (SelectOfScalar[T]): Selection statement.
+			not_found_error (bool): Condition: raise exception if no results found.
 
 		Returns:
 			tuple[T, ...]: Rows.
 		"""
 
-		return tuple(session.exec(statement).all())
+		results: tuple[T, ...] = tuple(session.exec(statement).all())
+
+		if not results and not_found_error:
+			raise NoResultFound(self._not_found_message)
+
+		return results
 
 	def is_row_exists(self, statement: SelectOfScalar) -> bool:
 		"""

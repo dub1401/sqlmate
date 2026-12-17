@@ -10,6 +10,9 @@ For visual categorization of changes emojis are used in accordance with [gitmoji
 ## [0.2.0] 
 
 ### ✨ Added
+- Obligatory automatic limit for 1 row in `get_row()` method.
+- Option `not_found_error` for all getters.
+- Overloads for getters if `not_found_error` enabled.
 
 ### 🎨 Changed
 
