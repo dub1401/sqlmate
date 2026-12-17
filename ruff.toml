@@ -1,0 +1,7 @@
+[lint]
+select = ["A", "ARG", "C", "COM", "E", "F", "I", "N818", "TC", "UP", "W"]
+ignore = ["E501", "W191"]
+
+[lint.isort]
+lines-after-imports = 1
+section-order = ["future", "standard-library", "third-party", "first-party", "local-folder"]
