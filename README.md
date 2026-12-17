@@ -15,10 +15,10 @@ from sqlmate.asyncio import AsyncSQLMate, create_async_engine
 
 class User(SQLModel, table = True):
 
-	__tablename__: str = "users"
+    __tablename__: str = "users"
 
-	id: int = Field(default = None, primary_key = True)
-	name: str
+    id: int = Field(default = None, primary_key = True)
+    name: str
 
 DATABASE_URL: str = "..."
 
@@ -27,39 +27,39 @@ operator = AsyncSQLMate(engine)
 
 async def async_main():
 
-	await operator.initialize_database(User.metadata)
+    await operator.initialize_database(User.metadata)
 
-	user = User(name = "John")
-	statement = select(User).where(User.id == user.id)
+    user = User(name = "John")
+    statement = select(User).where(User.id == user.id)
 
-	async with operator.session_maker() as session:
-		# Create row.
-		session.add(user)
-		await session.commit()
-		await session.refresh(user)
+    async with operator.session_maker() as session:
+        # Create row.
+        session.add(user)
+        await session.commit()
+        await session.refresh(user)
 
-		# Get row with exists session.
-		user_from_db: User = await operator.get_row_with_session(
-			session = session,
-			statement = statement,
-			not_found_error = True,
-		)
+        # Get row with exists session.
+        user_from_db: User = await operator.get_row_with_session(
+            session = session,
+            statement = statement,
+            not_found_error = True,
+        )
 
-		# Change field value.
-		user_from_db.name = "David"
-		await session.commit()
+        # Change field value.
+        user_from_db.name = "David"
+        await session.commit()
 
-	# Get row with own session and without existing check.
-	user_from_db: User | None = await operator.get_row(statement)
+    # Get row with own session and without existing check.
+    user_from_db: User | None = await operator.get_row(statement)
 
-	if user_from_db:
-		user_from_db.name = "Peter"
-		# No changes, session automatically closed after request.
-		# This is read-only mode.
-		await session.commit()
-	else:
-		print("User not found.")
+    if user_from_db:
+        user_from_db.name = "Peter"
+        # No changes, session automatically closed after request.
+        # This is read-only mode.
+        await session.commit()
+    else:
+        print("User not found.")
 
 def main():
-	asyncio.run(async_main())
+    asyncio.run(async_main())
 ```
